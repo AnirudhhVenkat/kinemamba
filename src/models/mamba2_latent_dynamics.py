@@ -29,7 +29,7 @@ class Mamba2LatentDynamics(nn.Module):
         latent_dim: int,
         num_actions: int = 5,
         action_embed_dim: int = 32,
-        mamba_dim: int = 512, #output dim D for mamba2 block
+        mamba_dim: int = 1024, #output dim D for mamba2 block
         n_layers: int = 4,
         d_state: int = 128,
         expand: int = 2,
