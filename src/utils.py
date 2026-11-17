@@ -288,6 +288,8 @@ def run_output_name(args: argparse.Namespace, *, include_c: bool = True) -> str:
         name += f"_c{format_param(args.loss_c)}"
     if getattr(args, "pixel_mask_gain", 0.0) > 0.0:
         name += f"_m{format_param(args.pixel_mask_gain)}"
+    if getattr(args, "decoder_skips", False):
+        name += "_skips"
     return name
 
 

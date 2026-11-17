@@ -2,7 +2,7 @@
 #SBATCH --job-name=cv_kinemamba
 #SBATCH --mail-type=ALL
 #SBATCH --mail-user=a.venkat@ufl.edu
-#SBATCH --array=1-10
+#SBATCH --array=1-4
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:1 # 1 GPU per task
 #SBATCH --mem=64000

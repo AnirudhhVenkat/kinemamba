@@ -121,6 +121,7 @@ def load_models(checkpoint_path: Path, image_size: tuple[int, int], device: torc
         depths=depths,
         channels=channels,
         attn_depths=attn_depths,
+        use_skips=bool(train_args.get("decoder_skips", False)),
     ).to(device)
     ttc_predictor = TTCPredictor(
         mamba_dim=train_args.get("mamba_dim", 1024),
@@ -208,6 +209,10 @@ def rollout_batch(
 
     context_frames = frames[:, :context_steps]
     context_latents = encode_episode_frames(encoder, context_frames, lengths) #get context latents from the encoder, function is defined in train_kinemaba.py
+    ref_skips = None
+    if world_model.use_skips:
+        # Must match training, which takes skips from each episode's first frame.
+        _, ref_skips = encoder(frames[:, 0], return_skips=True)
 
     # actions[:, : context_steps + horizon] covers prefill + stepping inputs.
     # TTC is emitted per step during the rollout; pixels decode once at the end.
@@ -217,6 +222,7 @@ def rollout_batch(
         horizon,
         step_head=ttc_predictor.predict_next,
         step_callback=step_callback,
+        ref_skips=ref_skips,
     )
 
     # Targets only exist for scoring, so build them after the rollout finishes.
@@ -534,6 +540,7 @@ def main() -> None:
                 "loss_c",
                 "mamba_dim",
                 "n_layers",
+                "decoder_skips",
                 "out_h",
                 "out_w",
             )

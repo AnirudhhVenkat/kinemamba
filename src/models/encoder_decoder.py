@@ -182,20 +182,22 @@ class Encoder(nn.Module):
         self.downsamples = nn.ModuleList(downsamples)
       
 
-    def forward(self, x: Tensor) -> Tensor:
+    def forward(self, x: Tensor, return_skips: bool = False) -> Tensor:
         # Dataset frames are uint8; conv weights/bias are float32.
         x = normalize_image(x).float()
         x = self.startconv(x)
-
+        skips = []
         for block, down in zip(self.d_blocks, self.downsamples):
             x = block(x)
+            skips.append(x)
             x = down(x)
             
-        return x
+            
+        return (x, skips) if return_skips else x
 
 
 class Decoder(nn.Module):
-    def __init__(self, depths: List[int]=[2,2,2,2], channels: List[int]=[128,192,256,256], attn_depths: List[bool]=[False,False,False,False]) -> None:
+    def __init__(self, depths: List[int]=[2,2,2,2], channels: List[int]=[128,192,256,256], attn_depths: List[bool]=[False,False,False,False], use_skips:bool = False) -> None:
         super().__init__()
         assert len(depths) == len(channels) == len(attn_depths)
         self._num_down = len(channels) - 1
@@ -218,13 +220,22 @@ class Decoder(nn.Module):
         upsamples = [Upsample(c) for c in reversed(channels)]
         
         self.upsamples = nn.ModuleList(upsamples)
+        
+        self.skip_proj = None
+        if use_skips:
+            self.skip_proj = nn.ModuleList([Conv1x1(c,c) for c in reversed(channels)])
+            for conv in self.skip_proj:
+                nn.init.zeros_(conv.weight)
+                nn.init.zeros_(conv.bias)
 
-    def forward(self, x: Tensor) -> Tensor:
+    def forward(self, x: Tensor, skips: Optional[List[Tensor]] = None) -> Tensor:
+        skips = list(reversed(skips)) if skips is not None else None
+        for i, (block, up) in enumerate(zip(self.u_blocks, self.upsamples)):
+            x = up(x)
+            if skips is not None:
+                x = x + self.skip_proj[i](skips[i])
+            x = block(x)
 
-        for block, up in zip(self.u_blocks, self.upsamples):
-            x_up = up(x)
-            x = block(x_up)
-            
         x = self.endconv(x)
 
         return 0.5 * torch.tanh(x)

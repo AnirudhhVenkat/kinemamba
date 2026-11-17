@@ -64,7 +64,10 @@ def compute_batch_metrics(
 ) -> dict[str, torch.Tensor]:
     """All pointwise errors are MAE (|pred - target|)."""
     latents = encode_episode_frames(encoder, frames, lengths)
-    h, pred_latents, pred_pixels = world_model(latents, actions)
+    ref_skips = None
+    if world_model.use_skips:
+        _, ref_skips = encoder(frames[:, 0], return_skips=True)
+    h, pred_latents, pred_pixels = world_model(latents, actions, ref_skips=ref_skips)
     target_latents = latents[:, 1:]
     target_pixels = normalize_image(frames[:, 1:])
     target_ttc = ttc[:, 1:]
@@ -342,6 +345,11 @@ def parse_args() -> argparse.Namespace:
     default=[128, 192, 256, 256],
 )
     parser.add_argument("--attn-depths", type=int, nargs="+", default=[0, 0, 0, 0])
+    parser.add_argument(
+        "--decoder-skips",
+        action="store_true",
+        help="Add encoder skip features from each episode's first frame into the decoder",
+    )
     return parser.parse_args()
 
 
@@ -440,7 +448,8 @@ def main() -> None:
         headdim=args.headdim,
         channels=args.channels,
         depths=args.depths,
-        attn_depths=args.attn_depths
+        attn_depths=args.attn_depths,
+        use_skips=args.decoder_skips,
     ).to(device)
     ttc_predictor = TTCPredictor(mamba_dim=args.mamba_dim, hidden_dim=args.ttc_hidden_dim).to(device)
 
@@ -469,7 +478,7 @@ def main() -> None:
         f"device={device}  image_size={image_size}  latent_dim={latent_dim}  "
         f"mamba_dim={args.mamba_dim}  loss=mae  "
         f"loss_a={args.loss_a}  loss_b={args.loss_b}  "
-        f"loss_c={args.loss_c}"
+        f"loss_c={args.loss_c}  decoder_skips={args.decoder_skips}"
     )
     fold_msg = (
         f"  fold_file={args.fold_file}  fold_index={args.fold_index}"
@@ -542,15 +551,6 @@ def main() -> None:
 
         history.append(record)
         print(log)
-        save_training_checkpoint(
-            args.checkpoint_dir / "last.pt",
-            encoder,
-            world_model,
-            ttc_predictor,
-            optimizer,
-            epoch,
-            args,
-        )
 
         if epoch % args.log_every == 0 or epoch == args.epochs:
             save_training_log(log_path, args, history)
