@@ -2,11 +2,11 @@
 #SBATCH --job-name=cv_kinemamba
 #SBATCH --mail-type=ALL
 #SBATCH --mail-user=a.venkat@ufl.edu
-#SBATCH --array=1-4
+#SBATCH --array=1
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:1 # 1 GPU per task
 #SBATCH --mem=64000
-#SBATCH --time=48:00:00
+#SBATCH --time=144:00:00
 #SBATCH --output=logs/cv_%a.out
 #SBATCH --error=logs/cv_%a.err
 #SBATCH --partition=hpg-b200   

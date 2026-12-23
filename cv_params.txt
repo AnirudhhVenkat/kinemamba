@@ -1,4 +1,5 @@
---epochs 20 --pixel-mask-gain 40 --batch-size 2 --loss-a 1 --loss-b 1 --loss-c 1 
---epochs 20 --pixel-mask-gain 40 --batch-size 1 --loss-a 1 --loss-b 1 --loss-c 1 --d-state 512 --n-layers 6 --expand 4
---epochs 20 --pixel-mask-gain 40 --batch-size 1 --loss-a 1 --loss-b 1 --loss-c 1 --d-state 512 --n-layers 9 --expand 4
---epochs 20 --pixel-mask-gain 40 --batch-size 1 --loss-a 1 --loss-b 1 --loss-c 1 --d-state 1024 --n-layers 13 --expand 8
+--epochs 20 --pixel-mask-gain 40 --batch-size 1 --loss-a 1 --loss-b 1 --loss-c 1 --n-layers 2 --d-state 64 --mamba-dim 256
+--epochs 20 --pixel-mask-gain 40 --batch-size 1 --loss-a 1 --loss-b 1 --loss-c 1 --n-layers 2 --d-state 64 --mamba-dim 256 --attn-depths 1 1 1 1
+
+
+24,886,036

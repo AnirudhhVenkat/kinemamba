@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Demo: load a checkpoint and roll out test episode(s) autoregressively.
+"""Demo: load a checkpoint and roll out held-out episode(s) autoregressively.
 
 Feeds `--context-steps` GT frames, then predicts `--horizon` future frames.
 All episodes share the same fixed horizon. Defaults to the first eligible
@@ -39,7 +39,7 @@ from utils import (
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Single-episode rollout demo on the test split")
+    parser = argparse.ArgumentParser(description="Rollout eval on held-out episodes")
     parser.add_argument(
         "--checkpoint",
         type=Path,
@@ -47,6 +47,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--data-dir", type=Path, default=ROOT / "dataset_episodes")
     parser.add_argument("--split", default="test")
+    parser.add_argument(
+        "--fold-index",
+        type=int,
+        default=0,
+        help="Fold whose val episodes to roll out (default: fold_index saved in the checkpoint args)",
+    )
     parser.add_argument("--out-h", type=int, default=48)
     parser.add_argument("--out-w", type=int, default=320)
     parser.add_argument("--interp-mode", default="bicubic")
@@ -426,20 +432,28 @@ def main() -> None:
     out_w = int(train_args.get("out_w", args.out_w))
     latent_dim = int(train_args.get("latent_dim", 0))
 
+    fold_index = args.fold_index 
+    with open("/blue/iruchkin/a.venkat/kinemamba/dataset_episodes/cv_folds.json", "r", encoding="utf-8") as file:
+        cv_folds = json.load(file)
+
+    val_paths = [args.data_dir / p for p in cv_folds["folds"][fold_index]["val"]]
+    
     dataset = EpisodeDataset(
-        args.data_dir,
-        args.split,
-        out_h=out_h,
-        out_w=out_w,
-        interp_mode=args.interp_mode,
-        min_frames=min_frames,
-    )
+            paths=val_paths,
+            out_h=out_h,
+            out_w=out_w,
+            interp_mode=args.interp_mode,
+            min_frames=min_frames,
+        )
+    split_name = f"fold{fold_index}_val"
+
+        
     episodes = sample_episodes(
         dataset, args.num_samples, args.context_steps, horizon
     )
 
     print(
-        f"checkpoint={args.checkpoint}  split={args.split}  "
+        f"checkpoint={args.checkpoint}  split={split_name}  "
         f"episodes={len(episodes)}  context={args.context_steps}  "
         f"horizon={horizon}"
     )
@@ -514,7 +528,8 @@ def main() -> None:
     step_checkpoints = [1, 5, 10, 20, 50, 100, 200, 500]
     results = {
         "checkpoint": str(args.checkpoint),
-        "split": args.split,
+        "fold_index": fold_index,
+        "episodes": [f"{dataset.paths[ep].parent.name}/{dataset.paths[ep].stem}" for ep in episodes],
         "num_samples": int(sum_n),
         "context_steps": args.context_steps,
         "horizon": horizon,
@@ -577,7 +592,8 @@ def main() -> None:
         plot_dir = args.plot_dir or (args.checkpoint.parent / "rollout_plots")
         print(f"\n=== plots ({len(traces)} episodes) -> {plot_dir} ===")
         for ep, pred_pixels, target_pixels in traces:
-            episode_name = dataset.paths[ep].stem
+            path = dataset.paths[ep]
+            episode_name = path.stem
             horizon_len = pred_pixels.shape[0]
             mosaic_path = plot_dir / f"{episode_name}_pred_all_frames.png"
             save_frame_mosaic(pred_pixels, mosaic_path, args.mosaic_cols)
